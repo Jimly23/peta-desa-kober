@@ -1,0 +1,1 @@
+var json_Baledesa_15 = {"type":"FeatureCollection","name":"Baledesa_15","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},"features":[{"type":"Feature","properties":{"Nama":"Balai desa Kober"},"geometry":{"type":"Point","coordinates":[109.222945466088063,-7.413142428984819]}}]}

@@ -1,0 +1,2333 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title></title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="data/Wisata_0.js"></script>
+        <script src="data/Transportasi_1.js"></script>
+        <script src="data/Lapangan_2.js"></script>
+        <script src="data/CafeRestoran_3.js"></script>
+        <script src="data/Shop_4.js"></script>
+        <script src="data/Penginapan_5.js"></script>
+        <script src="data/sungai_6.js"></script>
+        <script src="data/Jalan_7.js"></script>
+        <script src="data/WilayahKober_8.js"></script>
+        <script src="data/WilayahRW_9.js"></script>
+        <script src="data/WilayahRT_10.js"></script>
+        <script src="data/TempatIbadah_11.js"></script>
+        <script src="data/Pemakaman_12.js"></script>
+        <script src="data/Kesehatan_13.js"></script>
+        <script src="data/Pendidikan_14.js"></script>
+        <script src="data/Baledesa_15.js"></script>
+        <script src="data/RumahSabdo_16.js"></script>
+        <script>
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[-7.428641861666604,109.20462127266498],[-7.4024767322775755,109.25378274414678]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        function pop_Wisata_0(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Wisata_0_0() {
+            return {
+                pane: 'pane_Wisata_0',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/Wisata_0.svg',
+            iconSize: [26.599999999999998, 26.599999999999998]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Wisata_0');
+        map.getPane('pane_Wisata_0').style.zIndex = 400;
+        map.getPane('pane_Wisata_0').style['mix-blend-mode'] = 'normal';
+        var layer_Wisata_0 = new L.geoJson(json_Wisata_0, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Wisata_0',
+            layerName: 'layer_Wisata_0',
+            pane: 'pane_Wisata_0',
+            onEachFeature: pop_Wisata_0,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_Wisata_0_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Wisata_0);
+        map.addLayer(layer_Wisata_0);
+        function pop_Transportasi_1(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Transportasi_1_0() {
+            return {
+                pane: 'pane_Transportasi_1',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/Transportasi_1.svg',
+            iconSize: [26.599999999999998, 26.599999999999998]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Transportasi_1');
+        map.getPane('pane_Transportasi_1').style.zIndex = 401;
+        map.getPane('pane_Transportasi_1').style['mix-blend-mode'] = 'normal';
+        var layer_Transportasi_1 = new L.geoJson(json_Transportasi_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Transportasi_1',
+            layerName: 'layer_Transportasi_1',
+            pane: 'pane_Transportasi_1',
+            onEachFeature: pop_Transportasi_1,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_Transportasi_1_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Transportasi_1);
+        map.addLayer(layer_Transportasi_1);
+        function pop_Lapangan_2(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Lapangan_2_0() {
+            return {
+                pane: 'pane_Lapangan_2',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/Lapangan_2.svg',
+            iconSize: [26.599999999999998, 26.599999999999998]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Lapangan_2');
+        map.getPane('pane_Lapangan_2').style.zIndex = 402;
+        map.getPane('pane_Lapangan_2').style['mix-blend-mode'] = 'normal';
+        var layer_Lapangan_2 = new L.geoJson(json_Lapangan_2, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Lapangan_2',
+            layerName: 'layer_Lapangan_2',
+            pane: 'pane_Lapangan_2',
+            onEachFeature: pop_Lapangan_2,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_Lapangan_2_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Lapangan_2);
+        map.addLayer(layer_Lapangan_2);
+        function pop_CafeRestoran_3(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_CafeRestoran_3_0() {
+            return {
+                pane: 'pane_CafeRestoran_3',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/CafeRestoran_3.svg',
+            iconSize: [26.599999999999998, 26.599999999999998]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_CafeRestoran_3');
+        map.getPane('pane_CafeRestoran_3').style.zIndex = 403;
+        map.getPane('pane_CafeRestoran_3').style['mix-blend-mode'] = 'normal';
+        var layer_CafeRestoran_3 = new L.geoJson(json_CafeRestoran_3, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_CafeRestoran_3',
+            layerName: 'layer_CafeRestoran_3',
+            pane: 'pane_CafeRestoran_3',
+            onEachFeature: pop_CafeRestoran_3,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_CafeRestoran_3_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_CafeRestoran_3);
+        map.addLayer(layer_CafeRestoran_3);
+        function pop_Shop_4(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Shop_4_0() {
+            return {
+                pane: 'pane_Shop_4',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/Shop_4.svg',
+            iconSize: [26.599999999999998, 26.599999999999998]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Shop_4');
+        map.getPane('pane_Shop_4').style.zIndex = 404;
+        map.getPane('pane_Shop_4').style['mix-blend-mode'] = 'normal';
+        var layer_Shop_4 = new L.geoJson(json_Shop_4, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Shop_4',
+            layerName: 'layer_Shop_4',
+            pane: 'pane_Shop_4',
+            onEachFeature: pop_Shop_4,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_Shop_4_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Shop_4);
+        map.addLayer(layer_Shop_4);
+        function pop_Penginapan_5(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Penginapan_5_0() {
+            return {
+                pane: 'pane_Penginapan_5',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/Penginapan_5.svg',
+            iconSize: [26.599999999999998, 26.599999999999998]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Penginapan_5');
+        map.getPane('pane_Penginapan_5').style.zIndex = 405;
+        map.getPane('pane_Penginapan_5').style['mix-blend-mode'] = 'normal';
+        var layer_Penginapan_5 = new L.geoJson(json_Penginapan_5, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Penginapan_5',
+            layerName: 'layer_Penginapan_5',
+            pane: 'pane_Penginapan_5',
+            onEachFeature: pop_Penginapan_5,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_Penginapan_5_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Penginapan_5);
+        map.addLayer(layer_Penginapan_5);
+        function pop_sungai_6(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_sungai_6_0() {
+            return {
+                pane: 'pane_sungai_6',
+                opacity: 1,
+                color: 'rgba(5,103,255,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 3.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_sungai_6');
+        map.getPane('pane_sungai_6').style.zIndex = 406;
+        map.getPane('pane_sungai_6').style['mix-blend-mode'] = 'normal';
+        var layer_sungai_6 = new L.geoJson(json_sungai_6, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_sungai_6',
+            layerName: 'layer_sungai_6',
+            pane: 'pane_sungai_6',
+            onEachFeature: pop_sungai_6,
+            style: style_sungai_6_0,
+        });
+        bounds_group.addLayer(layer_sungai_6);
+        map.addLayer(layer_sungai_6);
+        function pop_Jalan_7(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Lebar'] !== null ? autolinker.link(String(feature.properties['Lebar']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Jalan_7_0() {
+            return {
+                pane: 'pane_Jalan_7',
+                opacity: 1,
+                color: 'rgba(170,172,188,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 3.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Jalan_7');
+        map.getPane('pane_Jalan_7').style.zIndex = 407;
+        map.getPane('pane_Jalan_7').style['mix-blend-mode'] = 'normal';
+        var layer_Jalan_7 = new L.geoJson(json_Jalan_7, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Jalan_7',
+            layerName: 'layer_Jalan_7',
+            pane: 'pane_Jalan_7',
+            onEachFeature: pop_Jalan_7,
+            style: style_Jalan_7_0,
+        });
+        bounds_group.addLayer(layer_Jalan_7);
+        map.addLayer(layer_Jalan_7);
+        function pop_WilayahKober_8(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Nama Kel</th>\
+                        <td>' + (feature.properties['Nama Kel'] !== null ? autolinker.link(String(feature.properties['Nama Kel']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Luas</th>\
+                        <td class="visible-with-data" id="Luas">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Jml Pen</th>\
+                        <td>' + (feature.properties['Jml Pen'] !== null ? autolinker.link(String(feature.properties['Jml Pen']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Jml RW</th>\
+                        <td>' + (feature.properties['Jml RW'] !== null ? autolinker.link(String(feature.properties['Jml RW']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Jml RT</th>\
+                        <td>' + (feature.properties['Jml RT'] !== null ? autolinker.link(String(feature.properties['Jml RT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_WilayahKober_8_0() {
+            return {
+                pane: 'pane_WilayahKober_8',
+                opacity: 1,
+                color: 'rgba(228,26,28,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 4.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_WilayahKober_8');
+        map.getPane('pane_WilayahKober_8').style.zIndex = 408;
+        map.getPane('pane_WilayahKober_8').style['mix-blend-mode'] = 'normal';
+        var layer_WilayahKober_8 = new L.geoJson(json_WilayahKober_8, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_WilayahKober_8',
+            layerName: 'layer_WilayahKober_8',
+            pane: 'pane_WilayahKober_8',
+            onEachFeature: pop_WilayahKober_8,
+            style: style_WilayahKober_8_0,
+        });
+        bounds_group.addLayer(layer_WilayahKober_8);
+        map.addLayer(layer_WilayahKober_8);
+        function pop_WilayahRW_9(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">RW</th>\
+                        <td>' + (feature.properties['RW'] !== null ? autolinker.link(String(feature.properties['RW']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_WilayahRW_9_0(feature) {
+            switch(String(feature.properties['RW'])) {
+                case '1':
+                    return {
+                pane: 'pane_WilayahRW_9',
+                opacity: 1,
+                color: 'rgba(56,128,54,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(77,218,216,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '2':
+                    return {
+                pane: 'pane_WilayahRW_9',
+                opacity: 1,
+                color: 'rgba(56,128,54,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(74,225,32,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '3':
+                    return {
+                pane: 'pane_WilayahRW_9',
+                opacity: 1,
+                color: 'rgba(56,128,54,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(205,225,115,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '4':
+                    return {
+                pane: 'pane_WilayahRW_9',
+                opacity: 1,
+                color: 'rgba(56,128,54,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(76,218,130,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '5':
+                    return {
+                pane: 'pane_WilayahRW_9',
+                opacity: 1,
+                color: 'rgba(56,128,54,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(182,80,213,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '6':
+                    return {
+                pane: 'pane_WilayahRW_9',
+                opacity: 1,
+                color: 'rgba(56,128,54,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(211,61,156,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '7':
+                    return {
+                pane: 'pane_WilayahRW_9',
+                opacity: 1,
+                color: 'rgba(56,128,54,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(109,85,227,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '8':
+                    return {
+                pane: 'pane_WilayahRW_9',
+                opacity: 1,
+                color: 'rgba(56,128,54,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(49,113,202,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '9':
+                    return {
+                pane: 'pane_WilayahRW_9',
+                opacity: 1,
+                color: 'rgba(56,128,54,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(216,174,115,1.0)',
+                interactive: true,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_WilayahRW_9',
+                opacity: 1,
+                color: 'rgba(56,128,54,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(219,71,74,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_WilayahRW_9');
+        map.getPane('pane_WilayahRW_9').style.zIndex = 409;
+        map.getPane('pane_WilayahRW_9').style['mix-blend-mode'] = 'normal';
+        var layer_WilayahRW_9 = new L.geoJson(json_WilayahRW_9, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_WilayahRW_9',
+            layerName: 'layer_WilayahRW_9',
+            pane: 'pane_WilayahRW_9',
+            onEachFeature: pop_WilayahRW_9,
+            style: style_WilayahRW_9_0,
+        });
+        bounds_group.addLayer(layer_WilayahRW_9);
+        map.addLayer(layer_WilayahRW_9);
+        function pop_WilayahRT_10(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['RT'] !== null ? autolinker.link(String(feature.properties['RT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_WilayahRT_10_0(feature) {
+            switch(String(feature.properties['RT'])) {
+                case '01/01':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(205,37,115,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '01/02':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(172,116,231,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '01/03':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(183,88,231,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '01/04':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(93,163,217,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '01/05':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(118,237,154,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '01/06':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(136,211,44,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '01/07':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(104,193,222,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '01/08':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(182,131,218,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '01/09':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(230,33,50,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '02/01':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(42,23,210,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '02/02':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(225,114,156,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '02/03':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(230,102,237,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '02/04':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(198,85,232,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '02/05':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(161,208,73,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '02/06':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(223,126,238,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '02/07':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(156,135,239,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '02/08':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(82,93,219,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '02/09':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(72,102,231,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '03/01':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(109,203,88,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '03/02':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(239,127,202,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '03/03':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(55,220,88,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '03/04':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(227,128,222,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '03/05':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(206,174,58,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '03/06':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(102,62,204,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '03/07':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(214,209,76,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '03/08':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(21,106,203,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '03/09':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(158,237,129,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '04/01':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(221,121,178,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '04/02':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(100,203,150,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '04/03':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(174,203,88,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '04/04':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(31,215,209,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '04/05':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(200,178,34,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '04/06':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(54,102,224,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '04/07':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(133,133,219,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '04/08':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(205,84,104,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '04/09':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(103,205,13,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '05/01':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(136,236,213,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '05/02':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(213,85,53,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '05/03':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(218,80,62,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '05/04':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(20,215,23,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '05/05':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(134,233,77,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '05/06':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(91,226,183,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '05/07':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(36,157,218,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '05/08':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(207,118,117,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '05/09':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(61,192,215,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '06/01':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(204,211,104,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '06/03':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(64,227,236,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '06/04':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(218,233,135,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '06/06':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(235,103,15,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '06/07':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(101,207,143,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '06/09':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(94,145,234,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '07/01':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(205,78,23,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '07/04':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(233,171,38,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '07/06':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(25,211,186,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '07/09':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(59,207,74,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '08/01':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(221,36,89,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '08/04':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(234,89,212,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '08/06':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(217,49,178,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '09/01':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(234,170,81,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '09/06':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(130,215,122,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '10/06':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(134,68,239,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '11/06':
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(36,201,132,1.0)',
+                interactive: true,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_WilayahRT_10',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(205,123,41,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_WilayahRT_10');
+        map.getPane('pane_WilayahRT_10').style.zIndex = 410;
+        map.getPane('pane_WilayahRT_10').style['mix-blend-mode'] = 'normal';
+        var layer_WilayahRT_10 = new L.geoJson(json_WilayahRT_10, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_WilayahRT_10',
+            layerName: 'layer_WilayahRT_10',
+            pane: 'pane_WilayahRT_10',
+            onEachFeature: pop_WilayahRT_10,
+            style: style_WilayahRT_10_0,
+        });
+        bounds_group.addLayer(layer_WilayahRT_10);
+        map.addLayer(layer_WilayahRT_10);
+        function pop_TempatIbadah_11(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_TempatIbadah_11_0() {
+            return {
+                pane: 'pane_TempatIbadah_11',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/TempatIbadah_11.svg',
+            iconSize: [26.599999999999998, 26.599999999999998]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_TempatIbadah_11');
+        map.getPane('pane_TempatIbadah_11').style.zIndex = 411;
+        map.getPane('pane_TempatIbadah_11').style['mix-blend-mode'] = 'normal';
+        var layer_TempatIbadah_11 = new L.geoJson(json_TempatIbadah_11, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_TempatIbadah_11',
+            layerName: 'layer_TempatIbadah_11',
+            pane: 'pane_TempatIbadah_11',
+            onEachFeature: pop_TempatIbadah_11,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_TempatIbadah_11_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_TempatIbadah_11);
+        map.addLayer(layer_TempatIbadah_11);
+        function pop_Pemakaman_12(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Pemakaman_12_0() {
+            return {
+                pane: 'pane_Pemakaman_12',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/Pemakaman_12.svg',
+            iconSize: [26.599999999999998, 26.599999999999998]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Pemakaman_12');
+        map.getPane('pane_Pemakaman_12').style.zIndex = 412;
+        map.getPane('pane_Pemakaman_12').style['mix-blend-mode'] = 'normal';
+        var layer_Pemakaman_12 = new L.geoJson(json_Pemakaman_12, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Pemakaman_12',
+            layerName: 'layer_Pemakaman_12',
+            pane: 'pane_Pemakaman_12',
+            onEachFeature: pop_Pemakaman_12,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_Pemakaman_12_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Pemakaman_12);
+        map.addLayer(layer_Pemakaman_12);
+        function pop_Kesehatan_13(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Kesehatan_13_0() {
+            return {
+                pane: 'pane_Kesehatan_13',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/Kesehatan_13.svg',
+            iconSize: [26.599999999999998, 26.599999999999998]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Kesehatan_13');
+        map.getPane('pane_Kesehatan_13').style.zIndex = 413;
+        map.getPane('pane_Kesehatan_13').style['mix-blend-mode'] = 'normal';
+        var layer_Kesehatan_13 = new L.geoJson(json_Kesehatan_13, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Kesehatan_13',
+            layerName: 'layer_Kesehatan_13',
+            pane: 'pane_Kesehatan_13',
+            onEachFeature: pop_Kesehatan_13,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_Kesehatan_13_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Kesehatan_13);
+        map.addLayer(layer_Kesehatan_13);
+        function pop_Pendidikan_14(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Pendidikan_14_0() {
+            return {
+                pane: 'pane_Pendidikan_14',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/Pendidikan_14.svg',
+            iconSize: [26.599999999999998, 26.599999999999998]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Pendidikan_14');
+        map.getPane('pane_Pendidikan_14').style.zIndex = 414;
+        map.getPane('pane_Pendidikan_14').style['mix-blend-mode'] = 'normal';
+        var layer_Pendidikan_14 = new L.geoJson(json_Pendidikan_14, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Pendidikan_14',
+            layerName: 'layer_Pendidikan_14',
+            pane: 'pane_Pendidikan_14',
+            onEachFeature: pop_Pendidikan_14,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_Pendidikan_14_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Pendidikan_14);
+        map.addLayer(layer_Pendidikan_14);
+        function pop_Baledesa_15(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Baledesa_15_0() {
+            return {
+                pane: 'pane_Baledesa_15',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/Baledesa_15.svg',
+            iconSize: [38.0, 38.0]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Baledesa_15');
+        map.getPane('pane_Baledesa_15').style.zIndex = 415;
+        map.getPane('pane_Baledesa_15').style['mix-blend-mode'] = 'normal';
+        var layer_Baledesa_15 = new L.geoJson(json_Baledesa_15, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Baledesa_15',
+            layerName: 'layer_Baledesa_15',
+            pane: 'pane_Baledesa_15',
+            onEachFeature: pop_Baledesa_15,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_Baledesa_15_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Baledesa_15);
+        map.addLayer(layer_Baledesa_15);
+        function pop_RumahSabdo_16(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_RumahSabdo_16_0() {
+            return {
+                pane: 'pane_RumahSabdo_16',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(141,90,153,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_RumahSabdo_16');
+        map.getPane('pane_RumahSabdo_16').style.zIndex = 416;
+        map.getPane('pane_RumahSabdo_16').style['mix-blend-mode'] = 'normal';
+        var layer_RumahSabdo_16 = new L.geoJson(json_RumahSabdo_16, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_RumahSabdo_16',
+            layerName: 'layer_RumahSabdo_16',
+            pane: 'pane_RumahSabdo_16',
+            onEachFeature: pop_RumahSabdo_16,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_RumahSabdo_16_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_RumahSabdo_16);
+        map.addLayer(layer_RumahSabdo_16);
+        map.on("zoomend", function(e) {
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Wisata_0);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Wisata_0);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Transportasi_1);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Transportasi_1);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Lapangan_2);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Lapangan_2);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_CafeRestoran_3);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_CafeRestoran_3);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Shop_4);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Shop_4);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Penginapan_5);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Penginapan_5);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_sungai_6);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_sungai_6);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Jalan_7);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Jalan_7);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_WilayahKober_8);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_WilayahKober_8);
+            }
+            if (map.getZoom() <= 15 && map.getZoom() >= 14) {
+                map.addLayer(layer_WilayahRW_9);
+            } else if (map.getZoom() > 15 || map.getZoom() < 14) {
+                map.removeLayer(layer_WilayahRW_9);
+            }
+            if (map.getZoom() <= 16 && map.getZoom() >= 15) {
+                map.addLayer(layer_WilayahRT_10);
+            } else if (map.getZoom() > 16 || map.getZoom() < 15) {
+                map.removeLayer(layer_WilayahRT_10);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_TempatIbadah_11);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_TempatIbadah_11);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Pemakaman_12);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Pemakaman_12);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Kesehatan_13);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Kesehatan_13);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Pendidikan_14);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Pendidikan_14);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_Baledesa_15);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_Baledesa_15);
+            }
+        });
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Wisata_0);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Wisata_0);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Transportasi_1);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Transportasi_1);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Lapangan_2);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Lapangan_2);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_CafeRestoran_3);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_CafeRestoran_3);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Shop_4);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Shop_4);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Penginapan_5);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Penginapan_5);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_sungai_6);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_sungai_6);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Jalan_7);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Jalan_7);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_WilayahKober_8);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_WilayahKober_8);
+            }
+            if (map.getZoom() <= 15 && map.getZoom() >= 14) {
+                map.addLayer(layer_WilayahRW_9);
+            } else if (map.getZoom() > 15 || map.getZoom() < 14) {
+                map.removeLayer(layer_WilayahRW_9);
+            }
+            if (map.getZoom() <= 16 && map.getZoom() >= 15) {
+                map.addLayer(layer_WilayahRT_10);
+            } else if (map.getZoom() > 16 || map.getZoom() < 15) {
+                map.removeLayer(layer_WilayahRT_10);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_TempatIbadah_11);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_TempatIbadah_11);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Pemakaman_12);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Pemakaman_12);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Kesehatan_13);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Kesehatan_13);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Pendidikan_14);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Pendidikan_14);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_Baledesa_15);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_Baledesa_15);
+            }
+        const url = {"Nominatim OSM": "https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&",
+        "France BAN": "https://api-adresse.data.gouv.fr/search/?"}
+        var photonControl = L.control.photon({
+            url: url["Nominatim OSM"],
+            feedbackLabel: '',
+            position: 'topleft',
+            includePosition: true,
+            initial: true,
+            // resultsHandler: myHandler,
+        }).addTo(map);
+        photonControl._container.childNodes[0].style.borderRadius="10px"
+        // Create a variable to store the geoJSON data
+        var x = null;
+        // Create a variable to store the marker
+        var marker = null;
+        // Add an event listener to the Photon control to create a marker from the returned geoJSON data
+        var z = null;
+        photonControl.on('selected', function(e) {
+            console.log(photonControl.search.resultsContainer);
+            if (x != null) {
+                map.removeLayer(obj3.marker);
+                map.removeLayer(x);
+            }
+            obj2.gcd = e.choice;
+            x = L.geoJSON(obj2.gcd).addTo(map);
+            var label = typeof obj2.gcd.properties.label === 'undefined' ? obj2.gcd.properties.display_name : obj2.gcd.properties.label;
+            obj3.marker = L.marker(x.getLayers()[0].getLatLng()).bindPopup(label).addTo(map);
+            map.setView(x.getLayers()[0].getLatLng(), 17);
+            z = typeof e.choice.properties.label === 'undefined'? e.choice.properties.display_name : e.choice.properties.label;
+            console.log(e);
+            e.target.input.value = z;
+        });
+        var search = document.getElementsByClassName("leaflet-photon leaflet-control")[0];
+        search.classList.add("leaflet-control-search")
+        search.style.display = "flex";
+        search.style.backgroundColor="rgba(255,255,255,0.5)" 
+
+        // Create the new button element
+        var button = document.createElement("div");
+        button.id = "gcd-button-control";
+        button.className = "gcd-gl-btn fa fa-search search-button";
+
+        // Insert the button at the beginning of the search control
+        search.insertBefore(button, search.firstChild);
+        last = search.lastChild;
+        last.style.display = "none";
+        button.addEventListener("click", function (e) {
+            if (last.style.display === "none") {
+                last.style.display = "block";
+            } else {
+                last.style.display = "none";
+            }
+        });
+        var overlaysTree = [
+            {label: '<img src="legend/RumahSabdo_16.png" /> Rumah Sabdo', layer: layer_RumahSabdo_16},
+            {label: '<img src="legend/Baledesa_15.png" /> Baledesa', layer: layer_Baledesa_15},
+            {label: '<img src="legend/Pendidikan_14.png" /> Pendidikan', layer: layer_Pendidikan_14},
+            {label: '<img src="legend/Kesehatan_13.png" /> Kesehatan', layer: layer_Kesehatan_13},
+            {label: '<img src="legend/Pemakaman_12.png" /> Pemakaman', layer: layer_Pemakaman_12},
+            {label: '<img src="legend/TempatIbadah_11.png" /> Tempat Ibadah', layer: layer_TempatIbadah_11},
+            {label: 'WilayahRT<br /><table><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_01010.png" /></td><td>01/01</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_01021.png" /></td><td>01/02</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_01032.png" /></td><td>01/03</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_01043.png" /></td><td>01/04</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_01054.png" /></td><td>01/05</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_01065.png" /></td><td>01/06</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_01076.png" /></td><td>01/07</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_01087.png" /></td><td>01/08</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_01098.png" /></td><td>01/09</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_02019.png" /></td><td>02/01</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_020210.png" /></td><td>02/02</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_020311.png" /></td><td>02/03</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_020412.png" /></td><td>02/04</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_020513.png" /></td><td>02/05</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_020614.png" /></td><td>02/06</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_020715.png" /></td><td>02/07</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_020816.png" /></td><td>02/08</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_020917.png" /></td><td>02/09</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_030118.png" /></td><td>03/01</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_030219.png" /></td><td>03/02</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_030320.png" /></td><td>03/03</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_030421.png" /></td><td>03/04</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_030522.png" /></td><td>03/05</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_030623.png" /></td><td>03/06</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_030724.png" /></td><td>03/07</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_030825.png" /></td><td>03/08</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_030926.png" /></td><td>03/09</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_040127.png" /></td><td>04/01</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_040228.png" /></td><td>04/02</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_040329.png" /></td><td>04/03</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_040430.png" /></td><td>04/04</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_040531.png" /></td><td>04/05</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_040632.png" /></td><td>04/06</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_040733.png" /></td><td>04/07</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_040834.png" /></td><td>04/08</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_040935.png" /></td><td>04/09</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_050136.png" /></td><td>05/01</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_050237.png" /></td><td>05/02</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_050338.png" /></td><td>05/03</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_050439.png" /></td><td>05/04</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_050540.png" /></td><td>05/05</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_050641.png" /></td><td>05/06</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_050742.png" /></td><td>05/07</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_050843.png" /></td><td>05/08</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_050944.png" /></td><td>05/09</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_060145.png" /></td><td>06/01</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_060346.png" /></td><td>06/03</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_060447.png" /></td><td>06/04</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_060648.png" /></td><td>06/06</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_060749.png" /></td><td>06/07</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_060950.png" /></td><td>06/09</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_070151.png" /></td><td>07/01</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_070452.png" /></td><td>07/04</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_070653.png" /></td><td>07/06</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_070954.png" /></td><td>07/09</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_080155.png" /></td><td>08/01</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_080456.png" /></td><td>08/04</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_080657.png" /></td><td>08/06</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_090158.png" /></td><td>09/01</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_090659.png" /></td><td>09/06</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_100660.png" /></td><td>10/06</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_110661.png" /></td><td>11/06</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRT_10_62.png" /></td><td></td></tr></table>', layer: layer_WilayahRT_10},
+            {label: 'Wilayah RW<br /><table><tr><td style="text-align: center;"><img src="legend/WilayahRW_9_10.png" /></td><td>1</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRW_9_21.png" /></td><td>2</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRW_9_32.png" /></td><td>3</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRW_9_43.png" /></td><td>4</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRW_9_54.png" /></td><td>5</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRW_9_65.png" /></td><td>6</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRW_9_76.png" /></td><td>7</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRW_9_87.png" /></td><td>8</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRW_9_98.png" /></td><td>9</td></tr><tr><td style="text-align: center;"><img src="legend/WilayahRW_9_9.png" /></td><td></td></tr></table>', layer: layer_WilayahRW_9},
+            {label: '<img src="legend/WilayahKober_8.png" /> Wilayah Kober', layer: layer_WilayahKober_8},
+            {label: '<img src="legend/Jalan_7.png" /> Jalan', layer: layer_Jalan_7},
+            {label: '<img src="legend/sungai_6.png" /> sungai', layer: layer_sungai_6},
+            {label: '<img src="legend/Penginapan_5.png" /> Penginapan', layer: layer_Penginapan_5},
+            {label: '<img src="legend/Shop_4.png" /> Shop', layer: layer_Shop_4},
+            {label: '<img src="legend/CafeRestoran_3.png" /> Cafe Restoran', layer: layer_CafeRestoran_3},
+            {label: '<img src="legend/Lapangan_2.png" /> Lapangan', layer: layer_Lapangan_2},
+            {label: '<img src="legend/Transportasi_1.png" /> Transportasi', layer: layer_Transportasi_1},
+            {label: '<img src="legend/Wisata_0.png" /> Wisata', layer: layer_Wisata_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: true,
+        });
+        lay.addTo(map);
+        setBounds();
+        var i = 0;
+        layer_WilayahKober_8.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama Kel'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama Kel']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_WilayahKober_8'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_WilayahRW_9.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['RW'] !== null?String('<div style="color: #323232; font-size: 25pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['RW']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_WilayahRW_9'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_WilayahRT_10.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['RT'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['RT']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_WilayahRT_10'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_TempatIbadah_11.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_TempatIbadah_11'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_Pemakaman_12.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_Pemakaman_12'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_Baledesa_15.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_Baledesa_15'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_RumahSabdo_16.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_RumahSabdo_16'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        resetLabels([layer_WilayahKober_8,layer_WilayahRW_9,layer_WilayahRT_10,layer_TempatIbadah_11,layer_Pemakaman_12,layer_Baledesa_15,layer_RumahSabdo_16]);
+        map.on("zoomend", function(){
+            resetLabels([layer_WilayahKober_8,layer_WilayahRW_9,layer_WilayahRT_10,layer_TempatIbadah_11,layer_Pemakaman_12,layer_Baledesa_15,layer_RumahSabdo_16]);
+        });
+        map.on("layeradd", function(){
+            resetLabels([layer_WilayahKober_8,layer_WilayahRW_9,layer_WilayahRT_10,layer_TempatIbadah_11,layer_Pemakaman_12,layer_Baledesa_15,layer_RumahSabdo_16]);
+        });
+        map.on("layerremove", function(){
+            resetLabels([layer_WilayahKober_8,layer_WilayahRW_9,layer_WilayahRT_10,layer_TempatIbadah_11,layer_Pemakaman_12,layer_Baledesa_15,layer_RumahSabdo_16]);
+        });
+        </script>        
+    </body>
+</html>

@@ -1,0 +1,1 @@
+var json_RumahSabdo_17 = {"type":"FeatureCollection","name":"RumahSabdo_17","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},"features":[{"type":"Feature","properties":{"Nama":"Rumah Sabdo"},"geometry":{"type":"Point","coordinates":[109.219354949024805,-7.414524991737419]}}]}
